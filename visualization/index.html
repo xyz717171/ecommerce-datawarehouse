@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>电商用户行为离线数仓 · ADS 指标看板</title>
-  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="echarts.min.js"></script>
   <script src="dashboard_data.js"></script>
   <style>
     :root { --bg:#f5f7fb; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; }
@@ -91,7 +91,7 @@
     `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
 
   if (typeof echarts === 'undefined') {
-    document.querySelectorAll('.chart').forEach(el => el.innerHTML = '<p style="color:#6b7280;padding:40px">ECharts CDN 未加载（离线环境请替换为本地 echarts.min.js）</p>');
+    document.querySelectorAll('.chart').forEach(el => el.innerHTML = '<p style="color:#6b7280;padding:40px">ECharts 未加载：请确认 visualization 目录下的 echarts.min.js 存在，且与 index.html 位于同一文件夹</p>');
     return;
   }
   const dates = D.dau_dnu.map(r => r.dt);

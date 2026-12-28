@@ -82,15 +82,15 @@ select ... from dedup where rn = 1;</pre>
 <div class="chart" id="skewChart"></div>
 <table>
 <tr><th>指标</th><th>直接 groupBy</th><th>加盐两阶段（20 盐）</th><th>改善</th></tr>
-<tr><td>最大分区行数</td><td>3,121</td><td>412</td><td>-86.80%</td></tr>
-<tr><td>倾斜比（最大/平均）</td><td>18.48×</td><td>2.44×</td><td>降低 86.8%</td></tr>
-<tr><td>热点 Task 估算耗时</td><td>31.21 ms</td><td>4.12 ms</td><td>加速 7.58×</td></tr>
+<tr><td>最大分区行数</td><td>3,121</td><td>442</td><td>-85.84%</td></tr>
+<tr><td>倾斜比（最大/平均）</td><td>18.48×</td><td>2.62×</td><td>降低 85.8%</td></tr>
+<tr><td>热点 Task 估算耗时</td><td>31.21 ms</td><td>4.42 ms</td><td>加速 7.06×</td></tr>
 <tr><td>结果一致性</td><td>基准</td><td>diffRows = 0</td><td>完全一致</td></tr>
 </table>
 <p>另配合 AQE 动态合并小分区、倾斜 Join 自动拆分、Broadcast Hash Join、ORC+Snappy 列裁剪与 <code>dt</code> 分区裁剪，进一步降低 shuffle 与 I/O 开销。</p>
 
 <h2>七、总结</h2>
-<p>项目完成了电商离线数仓从数据生成、采集、分层建模、ETL、指标计算、MySQL 导出到调度与可视化的端到端闭环，形成了可复现、可部署、文档完整的工程交付；通过「先清洗后去重」保障了数据质量，通过加盐两阶段聚合将热点分区倾斜降低 86.8%，具备良好的工程规范性与技术深度。</p>
+<p>项目完成了电商离线数仓从数据生成、采集、分层建模、ETL、指标计算、MySQL 导出到调度与可视化的端到端闭环，形成了可复现、可部署、文档完整的工程交付；通过「先清洗后去重」保障了数据质量，通过加盐两阶段聚合将热点分区倾斜降低 85.84%，具备良好的工程规范性与技术深度。</p>
 
 <script>
 (function(){

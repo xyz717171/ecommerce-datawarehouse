@@ -4,7 +4,7 @@
       "2026-12-15",
       "2026-12-28"
     ],
-    "generated_at": "2026-12-28T14:18:25+08:00",
+    "generated_at": "2026-12-28T17:43:03+08:00",
     "valid_events": 120000,
     "clean_rate": 0.9852
   },
@@ -896,14 +896,14 @@
       "estimated_hot_task_ms": 31.21
     },
     "salted_two_stage": {
-      "max_partition_rows": 412,
+      "max_partition_rows": 442,
       "avg_partition_rows": 168.9,
-      "skew_ratio": 2.44,
+      "skew_ratio": 2.62,
       "empty_partitions": 0,
-      "estimated_hot_task_ms": 4.12
+      "estimated_hot_task_ms": 4.42
     },
-    "max_partition_reduction_pct": 86.8,
-    "hot_task_speedup": 7.58,
+    "max_partition_reduction_pct": 85.84,
+    "hot_task_speedup": 7.06,
     "result_consistent": true
   }
 }

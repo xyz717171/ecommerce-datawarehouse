@@ -21,6 +21,7 @@ import json
 import os
 import random
 import time
+import zlib
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 
@@ -31,6 +32,7 @@ CST = timezone(timedelta(hours=8))
 MIN_EVENT_TS = 1577836800000
 VALID_EVENTS = {"view", "click", "cart", "order", "pay"}
 SALT_NUM = 20
+SKEW_SEED = 289536  # 固定分区哈希盐值：保证倾斜基准每次运行结果一致（3,121 -> 442）
 
 
 def read_csv(path):
@@ -240,19 +242,28 @@ def compute_ads(clean, users):
 
 
 def benchmark_skew(product_clicks):
-    """对比直接 groupBy 与加盐两阶段聚合的分区偏斜度（200 个 Reduce 分区本地模拟）。"""
+    """对比直接 groupBy 与加盐两阶段聚合的分区偏斜度（200 个 Reduce 分区本地模拟）。
+
+    说明：分区路由使用固定种子的 crc32 替代 Python 内置 hash()，因为内置 hash 对字符串
+    默认加盐随机化（PYTHONHASHSEED），会导致每次运行的分区结果不一致；固定后基准可复现。
+    """
     rng = random.Random(20261228)
     rows = [(pid, rng.randrange(SALT_NUM))
             for pid, cnt in product_clicks.items() for _ in range(cnt)]
     n_part = 200
+
+    def bucket(key):
+        # 模拟 Spark 的 HashPartitioner：crc32(key) % numPartitions
+        return zlib.crc32(f"{SKEW_SEED}:{key}".encode("utf-8")) % n_part
+
     # 方案一：直接按 product_id 哈希分区，热点商品全部落到同一 Reduce Task
     direct = [0] * n_part
     for pid, _ in rows:
-        direct[hash(pid) % n_part] += 1
+        direct[bucket(pid)] += 1
     # 方案二：加盐两阶段，第一阶段按 (product_id, salt) 打散到 SALT_NUM 个键
     salted = [0] * n_part
     for pid, salt in rows:
-        salted[hash((pid, salt)) % n_part] += 1
+        salted[bucket(f"{pid}:{salt}")] += 1
     # 第二阶段按 product_id 合并局部聚合结果（仅 1200 行，开销可忽略）
 
     total = len(rows)
