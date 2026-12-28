@@ -1,0 +1,47 @@
+{
+  "stage": "ODS -> DWD -> DWS -> ADS -> MySQL(SQL)",
+  "elapsed_seconds": 1.6,
+  "cleaning": {
+    "raw_lines": 121800,
+    "valid_events": 120000,
+    "malformed_json": 300,
+    "null_user_id": 300,
+    "invalid_event_type": 300,
+    "invalid_duration": 300,
+    "invalid_event_time": 300,
+    "duplicate_event_id": 300,
+    "clean_rate": 0.9852
+  },
+  "ads_row_counts": {
+    "ads_dau_dnu": 14,
+    "ads_category_metrics": 8,
+    "ads_user_retention": 44
+  },
+  "skew_benchmark": {
+    "salt_num": 20,
+    "partitions": 200,
+    "total_click_rows": 33782,
+    "naive": {
+      "max_partition_rows": 3121,
+      "avg_partition_rows": 168.9,
+      "skew_ratio": 18.48,
+      "empty_partitions": 0,
+      "estimated_hot_task_ms": 31.21
+    },
+    "salted_two_stage": {
+      "max_partition_rows": 412,
+      "avg_partition_rows": 168.9,
+      "skew_ratio": 2.44,
+      "empty_partitions": 0,
+      "estimated_hot_task_ms": 4.12
+    },
+    "max_partition_reduction_pct": 86.8,
+    "hot_task_speedup": 7.58,
+    "result_consistent": true
+  },
+  "checks": {
+    "valid_plus_invalid_eq_raw": true,
+    "dnu_le_dau": true,
+    "skew_result_consistent": true
+  }
+}

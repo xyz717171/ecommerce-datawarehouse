@@ -1,0 +1,63 @@
+# 任务一：基于 Hadoop/Spark 生态的电商用户行为离线数仓设计与分析
+
+本项目模拟企业级电商离线数据仓库，覆盖 **数据生成 → 采集落地 → ODS/DWD/DWS/ADS 分层建模 → Spark SQL ETL 与指标计算 → MySQL 导出 → 调度 → ECharts 可视化** 的完整链路。
+
+## 目录结构
+
+| 目录 | 说明 |
+| --- | --- |
+| `data-generator/` | 10 万+ 用户行为 JSON 日志生成器、维度数据生成器、Kafka 推送脚本 |
+| `collect/` | Flume 采集至 HDFS 配置、Kafka Topic 初始化脚本 |
+| `sql/` | Hive 分层 DDL（01_ods / 02_dwd / 03_dim / 04_dws / 05_ads / 06_mysql） |
+| `spark/` | Spark SQL 作业（Scala Maven 工程 + PySpark 等价实现），含数据倾斜优化 |
+| `scheduler/` | DolphinScheduler 工作流定义、Azkaban job 依赖链、Linux crontab 脚本 |
+| `visualization/` | ECharts 离线报表看板（使用真实计算产出的数据） |
+| `scripts/` | 集群一键部署脚本、本地无集群端到端验证脚本 |
+| `data/` | 生成器产出的原始数据与维度 CSV |
+| `output/` | 本地验证产出的 ADS 结果 CSV、MySQL INSERT 脚本、看板数据 |
+| `docs/` | 数仓设计文档（ER 图、分层架构图、表字典）、ETL 规则、性能优化、部署手册 |
+| `report/` | 结课报告（Markdown + HTML 版） |
+
+## 技术栈
+
+- 数据采集与存储：Flume（spooldir → File Channel → HDFS）/ Kafka、HDFS
+- 数据仓库：Hive（ORC + Snappy，按 `dt` 分区，星型模型）
+- 计算引擎：Spark 3.3.2（Spark SQL / AQE / Broadcast Join / 加盐两阶段聚合）
+- 调度：DolphinScheduler 3.2 / Azkaban
+- 结果导出：MySQL 8.0（JDBC）
+- 可视化：ECharts 5
+
+## 快速开始
+
+### 1. 本地零集群验证（推荐先跑，验证全链路逻辑）
+
+```bash
+cd D:/dsj/任务1
+python data-generator/generate_behavior_logs.py --target-events 120000
+python scripts/run_local_verify.py
+```
+
+会在 `output/` 下产出 `ads_dau_dnu.csv`、`ads_category_metrics.csv`、`ads_user_retention.csv`、`mysql_inserts.sql`、`dashboard_data.json`，可直接用浏览器打开 `visualization/index.html` 查看报表。
+
+### 2. 集群完整运行
+
+```bash
+# 1) 启动 Hadoop / Hive / Spark / MySQL
+# 2) 生成数据并上传至 Flume spooldir 或推送 Kafka
+python data-generator/generate_behavior_logs.py
+cp data/raw/behavior_logs.jsonl /data/ecommerce/raw/spool/
+flume-ng agent -n agent1 -c conf -f collect/flume-conf.properties -Dflume.root.logger=INFO,console
+
+# 3) 初始化 Hive 库表
+hive -f sql/01_ods/ods_user_behavior_log.sql
+# ... 依次执行 sql/ 下 01~05 全部 DDL，或执行 scripts/deploy_hadoop.sh
+
+# 4) 提交 Spark 作业
+spark-submit --master yarn --deploy-mode cluster \
+  --conf spark.sql.adaptive.enabled=true \
+  --class com.dsj.ecommerce.OdsToDwdJob spark-ecommerce-dw-1.0.0.jar 2026-12-28
+
+# 5) 导出 MySQL 并配置 DolphinScheduler / Azkaban 定时调度
+```
+
+详细步骤见 `docs/部署与运行手册.md`。

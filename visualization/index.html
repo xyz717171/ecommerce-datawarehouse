@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>电商用户行为离线数仓 · ADS 指标看板</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="dashboard_data.js"></script>
+  <style>
+    :root { --bg:#f5f7fb; --card:#fff; --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --accent:#2563eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:"Microsoft YaHei",system-ui,-apple-system,sans-serif; }
+    header { background:linear-gradient(120deg,#1e3a8a,#2563eb); color:#fff; padding:20px 32px; }
+    header h1 { margin:0 0 6px; font-size:22px; }
+    header p { margin:0; font-size:13px; opacity:.85; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; padding:18px 24px 0; }
+    .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+    .kpi .label { font-size:12px; color:var(--muted); }
+    .kpi .value { font-size:24px; font-weight:700; color:var(--accent); margin-top:6px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(520px,1fr)); gap:16px; padding:16px 24px 32px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+    .card h2 { font-size:15px; margin:0 0 10px; padding-left:8px; border-left:3px solid var(--accent); }
+    .chart { width:100%; height:320px; }
+    .chart.tall { height:360px; }
+    table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+    th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:right; }
+    th:first-child, td:first-child { text-align:left; }
+    th { background:#f8fafc; color:var(--muted); font-weight:600; }
+    .note { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.6; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:0 0 24px; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>电商用户行为离线数仓 · ADS 业务指标看板</h1>
+  <p id="meta">ODS → DWD → DWS → ADS → MySQL ｜ 数据来源：output/dashboard_data.json（本地端到端验证产出）</p>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<section class="grid">
+  <div class="card">
+    <h2>每日活跃用户数（DAU）与新增用户数（DNU）</h2>
+    <div id="dauChart" class="chart"></div>
+  </div>
+  <div class="card">
+    <h2>各品类点击率 / 转化率 / 复购率（最新统计日）</h2>
+    <div id="catChart" class="chart"></div>
+    <div class="note">口径：CTR = click / view；CVR = pay / click；复购率 = 当日下单用户中累计支付 ≥ 2 次占比。</div>
+  </div>
+  <div class="card">
+    <h2>用户留存队列热力图（D1 ~ D7）</h2>
+    <div id="retChart" class="chart tall"></div>
+    <div class="note">按注册日期分群，分母为队列规模；空白格表示观察窗口之外无数据。</div>
+  </div>
+  <div class="card">
+    <h2>数据清洗质量与热门商品倾斜优化对比</h2>
+    <div id="skewChart" class="chart"></div>
+    <div class="note" id="skewNote"></div>
+  </div>
+  <div class="card" style="grid-column:1/-1">
+    <h2>品类核心指标明细表</h2>
+    <div style="overflow-x:auto"><table id="catTable"></table></div>
+  </div>
+</section>
+
+<footer>任务一：基于 Hadoop/Spark 生态的电商用户行为离线数仓设计与分析</footer>
+
+<script>
+(function () {
+  const D = window.DASHBOARD_DATA;
+  if (!D) { document.body.innerHTML = '<p style="padding:30px">未找到 dashboard_data.js，请先运行 scripts/run_local_verify.py</p>'; return; }
+  const pct = v => (v === null || v === undefined) ? '-' : (v * 100).toFixed(2) + '%';
+  const num = v => (v === null || v === undefined) ? '-' : Number(v).toLocaleString('zh-CN');
+
+  document.getElementById('meta').textContent =
+    `统计区间：${D.meta.date_range[0]} ~ ${D.meta.date_range[1]} ｜ 清洗后有效日志：${num(D.meta.valid_events)} 条 ｜ 数据有效率：${pct(D.meta.clean_rate)} ｜ 更新于 ${D.meta.generated_at}`;
+
+  const avgDau = Math.round(D.dau_dnu.reduce((s, r) => s + r.dau, 0) / D.dau_dnu.length);
+  const totalPv = D.dau_dnu.reduce((s, r) => s + r.total_pv, 0);
+  const skew = D.skew_benchmark;
+  const kpis = [
+    ['有效行为日志', num(D.meta.valid_events) + ' 条'],
+    ['日均活跃用户 DAU', num(avgDau)],
+    ['累计行为 PV', num(totalPv)],
+    ['次日留存率（成熟队列均值）', pct(D.retention_summary.avg_d1_rate)],
+    ['7 日留存率（成熟队列均值）', pct(D.retention_summary.avg_d7_rate)],
+    ['热点分区最大倾斜降幅', skew.max_partition_reduction_pct + '%']
+  ];
+  document.getElementById('kpis').innerHTML = kpis.map(([l, v]) =>
+    `<div class="kpi"><div class="label">${l}</div><div class="value">${v}</div></div>`).join('');
+
+  if (typeof echarts === 'undefined') {
+    document.querySelectorAll('.chart').forEach(el => el.innerHTML = '<p style="color:#6b7280;padding:40px">ECharts CDN 未加载（离线环境请替换为本地 echarts.min.js）</p>');
+    return;
+  }
+  const dates = D.dau_dnu.map(r => r.dt);
+  const base = { tooltip: { trigger: 'axis' }, grid: { left: 50, right: 24, top: 50, bottom: 45 }, legend: { top: 5 } };
+
+  echarts.init(document.getElementById('dauChart')).setOption({
+    ...base,
+    xAxis: { type: 'category', data: dates, axisLabel: { rotate: 30 } },
+    yAxis: [
+      { type: 'value', name: '用户数' },
+      { type: 'value', name: 'PV', splitLine: { show: false } }
+    ],
+    series: [
+      { name: 'DAU', type: 'line', smooth: true, symbolSize: 6, data: D.dau_dnu.map(r => r.dau),
+        areaStyle: { opacity: 0.12 }, itemStyle: { color: '#2563eb' } },
+      { name: 'DNU', type: 'bar', barMaxWidth: 18, data: D.dau_dnu.map(r => r.dnu), itemStyle: { color: '#f59e0b' } },
+      { name: '总PV', type: 'line', yAxisIndex: 1, data: D.dau_dnu.map(r => r.total_pv),
+        itemStyle: { color: '#10b981' }, lineStyle: { type: 'dashed' } }
+    ]
+  });
+
+  const cats = D.category_metrics;
+  echarts.init(document.getElementById('catChart')).setOption({
+    ...base,
+    xAxis: { type: 'category', data: cats.map(r => r.category_name), axisLabel: { rotate: 20 } },
+    yAxis: { type: 'value', name: '比率', axisLabel: { formatter: v => (v * 100).toFixed(0) + '%' } },
+    series: [
+      { name: '点击率 CTR', type: 'bar', data: cats.map(r => r.click_rate), itemStyle: { color: '#2563eb' } },
+      { name: '转化率 CVR', type: 'bar', data: cats.map(r => r.conversion_rate), itemStyle: { color: '#ef4444' } },
+      { name: '复购率', type: 'bar', data: cats.map(r => r.repurchase_rate), itemStyle: { color: '#10b981' } }
+    ]
+  });
+
+  const cohorts = D.retention.map(r => r.cohort_date);
+  const heat = [];
+  D.retention.forEach((r, i) => r.rates.forEach((v, j) => { if (v !== null) heat.push([j, i, v]); }));
+  echarts.init(document.getElementById('retChart')).setOption({
+    tooltip: { position: 'top', formatter: p => `${cohorts[p.data[1]]} · D${p.data[0] + 1}：${pct(p.data[2])}` },
+    grid: { left: 95, right: 70, top: 30, bottom: 50 },
+    xAxis: { type: 'category', data: ['D1','D2','D3','D4','D5','D6','D7'], splitArea: { show: true } },
+    yAxis: { type: 'category', data: cohorts, splitArea: { show: true } },
+    visualMap: { min: 0, max: 0.5, calculable: true, orient: 'vertical', right: 0, top: 'center',
+      inRange: { color: ['#eff6ff', '#93c5fd', '#2563eb', '#1e3a8a'] }, formatter: v => (v * 100).toFixed(0) + '%' },
+    series: [{ type: 'heatmap', data: heat, label: { show: true, formatter: p => pct(p.data[2]), fontSize: 10 },
+      itemStyle: { borderColor: '#fff', borderWidth: 1 } }]
+  });
+
+  echarts.init(document.getElementById('skewChart')).setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { top: 5 },
+    grid: { left: 65, right: 24, top: 50, bottom: 45 },
+    xAxis: { type: 'category', data: ['直接 groupBy', '加盐两阶段聚合'] },
+    yAxis: { type: 'value', name: '最大分区处理行数' },
+    series: [{ name: '最大分区行数', type: 'bar', barMaxWidth: 90,
+      data: [skew.naive.max_partition_rows, skew.salted_two_stage.max_partition_rows],
+      itemStyle: { color: p => p.dataIndex === 0 ? '#ef4444' : '#10b981' },
+      label: { show: true, position: 'top' } }]
+  });
+  document.getElementById('skewNote').innerHTML =
+    `清洗剔除：${num(D.cleaning_stats.malformed_json)} 条非法JSON、${num(D.cleaning_stats.duplicate_event_id)} 条重复事件、` +
+    `${num(D.cleaning_stats.null_user_id)} 条空用户、${num(D.cleaning_stats.invalid_event_type)} 条非法事件、` +
+    `${num(D.cleaning_stats.invalid_event_time)} 条越界时间、${num(D.cleaning_stats.invalid_duration)} 条负值时长。<br>` +
+    `加盐 ${skew.salt_num} 份后最大分区由 ${num(skew.naive.max_partition_rows)} 降至 ${num(skew.salted_two_stage.max_partition_rows)} 行` +
+    `（下降 ${skew.max_partition_reduction_pct}%），热点 Task 估算加速 ${skew.hot_task_speedup}×，两阶段聚合结果一致性校验通过。`;
+
+  document.getElementById('catTable').innerHTML =
+    '<thead><tr><th>品类</th><th>浏览PV</th><th>点击PV</th><th>下单PV</th><th>支付PV</th><th>CTR</th><th>CVR</th><th>复购率</th><th>支付金额(¥)</th></tr></thead>' +
+    '<tbody>' + cats.map(r => `<tr><td>${r.category_name}</td><td>${num(r.view_cnt)}</td><td>${num(r.click_cnt)}</td>` +
+      `<td>${num(r.order_cnt)}</td><td>${num(r.pay_cnt)}</td><td>${pct(r.click_rate)}</td><td>${pct(r.conversion_rate)}</td>` +
+      `<td>${pct(r.repurchase_rate)}</td><td>${num(r.pay_amount)}</td></tr>`).join('') + '</tbody>';
+})();
+</script>
+</body>
+</html>

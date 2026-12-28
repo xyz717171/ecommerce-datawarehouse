@@ -1,0 +1,9 @@
+data/raw/*.jsonl
+data/sample/*.jsonl
+output/*.csv
+*.log
+*.parquet
+*.orc
+.idea/
+__pycache__/
+target/

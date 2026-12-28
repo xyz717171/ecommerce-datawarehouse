@@ -1,0 +1,106 @@
+{
+  "name": "ecommerce_offline_dw",
+  "description": "电商用户行为离线数仓每日调度：ODS加载 -> DWD清洗 -> DWS汇总 -> ADS指标 -> MySQL导出",
+  "schedule": {
+    "crontab": "0 30 2 * * ?",
+    "timezone": "Asia/Shanghai",
+    "startTime": "2026-12-15 00:00:00",
+    "endTime": "",
+    "failureStrategy": "CONTINUE",
+    "warningType": "FAILURE",
+    "warningGroupId": 1,
+    "workerGroup": "default",
+    "environmentCode": "prod"
+  },
+  "tasks": [
+    {
+      "code": 1001,
+      "name": "01_ods_load",
+      "taskType": "SHELL",
+      "taskParams": {
+        "rawScript": "#!/bin/bash\nset -e\nBIZ_DATE=${biz_date}\nhdfs dfs -mkdir -p /warehouse/ecommerce/ods/ods_user_behavior_log/dt=${BIZ_DATE}\nhdfs dfs -put -f /data/ecommerce/raw/spool/behavior_${BIZ_DATE}.jsonl /warehouse/ecommerce/ods/ods_user_behavior_log/dt=${BIZ_DATE}/\nhive -e \"MSCK REPAIR TABLE ecom_ods.ods_user_behavior_log;\"\n"
+      },
+      "localParams": [{"prop": "biz_date", "direct": "IN", "type": "VARCHAR", "value": "${yyyy-MM-dd-1}"}],
+      "timeout": 60,
+      "retryTimes": 2,
+      "retryInterval": 5
+    },
+    {
+      "code": 1002,
+      "name": "02_ods_to_dwd",
+      "taskType": "SPARK",
+      "taskParams": {
+        "programType": "SCALA",
+        "mainClass": "com.dsj.ecommerce.OdsToDwdJob",
+        "mainJar": {"id": 1, "name": "spark-ecommerce-dw-1.0.0.jar"},
+        "args": ["${biz_date}"],
+        "deployMode": "cluster",
+        "driverCores": 2,
+        "driverMemory": "2G",
+        "executorCores": 4,
+        "executorMemory": "4G",
+        "numExecutors": 6,
+        "conf": {
+          "spark.sql.adaptive.enabled": "true",
+          "spark.sql.adaptive.skewJoin.enabled": "true"
+        }
+      },
+      "localParams": [{"prop": "biz_date", "direct": "IN", "type": "VARCHAR", "value": "${yyyy-MM-dd-1}"}],
+      "timeout": 90,
+      "retryTimes": 2,
+      "retryInterval": 5
+    },
+    {
+      "code": 1003,
+      "name": "03_dwd_to_dws",
+      "taskType": "SPARK",
+      "taskParams": {
+        "programType": "SCALA",
+        "mainClass": "com.dsj.ecommerce.DwdToDwsJob",
+        "mainJar": {"id": 1, "name": "spark-ecommerce-dw-1.0.0.jar"},
+        "args": ["${biz_date}"],
+        "deployMode": "cluster",
+        "executorMemory": "4G",
+        "numExecutors": 6
+      },
+      "localParams": [{"prop": "biz_date", "direct": "IN", "type": "VARCHAR", "value": "${yyyy-MM-dd-1}"}],
+      "timeout": 90,
+      "retryTimes": 2,
+      "retryInterval": 5
+    },
+    {
+      "code": 1004,
+      "name": "04_ads_metrics",
+      "taskType": "SPARK",
+      "taskParams": {
+        "programType": "SCALA",
+        "mainClass": "com.dsj.ecommerce.AdsMetricsJob",
+        "mainJar": {"id": 1, "name": "spark-ecommerce-dw-1.0.0.jar"},
+        "args": ["${biz_date}"],
+        "deployMode": "cluster",
+        "executorMemory": "4G",
+        "numExecutors": 4
+      },
+      "localParams": [{"prop": "biz_date", "direct": "IN", "type": "VARCHAR", "value": "${yyyy-MM-dd-1}"}],
+      "timeout": 60,
+      "retryTimes": 2,
+      "retryInterval": 5
+    },
+    {
+      "code": 1005,
+      "name": "05_data_quality_check",
+      "taskType": "SHELL",
+      "taskParams": {
+        "rawScript": "#!/bin/bash\nset -e\nBIZ_DATE=${biz_date}\n# 校验当日 DWD 与 ODS 有效量比值在 [0.95, 1.0]，否则阻断下游发布\npython /opt/ecommerce/scripts/check_quality.py --dt ${BIZ_DATE} --min-rate 0.95\n"
+      },
+      "localParams": [{"prop": "biz_date", "direct": "IN", "type": "VARCHAR", "value": "${yyyy-MM-dd-1}"}],
+      "timeout": 20
+    }
+  ],
+  "taskRelationJson": [
+    {"preTaskCode": 1001, "postTaskCode": 1002},
+    {"preTaskCode": 1002, "postTaskCode": 1003},
+    {"preTaskCode": 1003, "postTaskCode": 1004},
+    {"preTaskCode": 1004, "postTaskCode": 1005}
+  ]
+}

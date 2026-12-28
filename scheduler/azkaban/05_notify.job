@@ -1,0 +1,3 @@
+type=command
+dependencies=04_ads_metrics
+command=echo "ADS metrics exported to MySQL for ${biz_date}" >> /opt/ecommerce/logs/schedule.log

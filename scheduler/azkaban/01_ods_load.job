@@ -1,0 +1,4 @@
+type=command
+command=bash /opt/ecommerce/scripts/ods_load.sh ${biz_date}
+retries=2
+retry.backoff=300000

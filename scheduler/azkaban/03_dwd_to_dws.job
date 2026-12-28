@@ -1,0 +1,5 @@
+type=command
+dependencies=02_ods_to_dwd
+command=spark-submit --master yarn --deploy-mode cluster --class com.dsj.ecommerce.DwdToDwsJob /opt/ecommerce/jars/spark-ecommerce-dw-1.0.0.jar ${biz_date}
+retries=2
+retry.backoff=300000
