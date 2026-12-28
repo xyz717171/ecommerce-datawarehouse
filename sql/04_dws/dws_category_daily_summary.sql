@@ -8,8 +8,7 @@
 -- ============================================================================
 USE ecom_dws;
 
-DROP TABLE IF EXISTS dws_category_daily_summary;
-CREATE TABLE dws_category_daily_summary (
+CREATE TABLE IF NOT EXISTS dws_category_daily_summary (
     category_id      STRING,
     category_name    STRING,
     view_cnt         BIGINT,

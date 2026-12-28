@@ -5,8 +5,7 @@
 CREATE DATABASE IF NOT EXISTS ecom_ads;
 USE ecom_ads;
 
-DROP TABLE IF EXISTS ads_dau_dnu;
-CREATE TABLE ads_dau_dnu (
+CREATE TABLE IF NOT EXISTS ads_dau_dnu (
     dt          STRING COMMENT '统计日期',
     dau         BIGINT COMMENT '日活跃用户数',
     dnu         BIGINT COMMENT '日新增用户数',

@@ -1,11 +1,13 @@
 -- ============================================================================
 -- ADS 应用层：用户留存率（次日留存 D1、7日留存 D7 及 D1~D7 队列矩阵）
 -- 分母 = 当日新增用户数（队列规模），分子 = 队列用户在注册后第 N 天活跃的人数
+-- 成熟度口径：只有「注册日 + N 天」落在实际观测窗口 [min_dt, max_dt] 内时
+--             才计算该天的留存率；窗口之外的日期输出 NULL 而不是 0，
+--             避免未到期队列（如最后一天注册）被误判为留存为 0、拉低均值
 -- ============================================================================
 USE ecom_ads;
 
-DROP TABLE IF EXISTS ads_user_retention;
-CREATE TABLE ads_user_retention (
+CREATE TABLE IF NOT EXISTS ads_user_retention (
     cohort_date   STRING COMMENT '注册日期（队列）',
     cohort_size   BIGINT COMMENT '新增用户数',
     d1_cnt        BIGINT COMMENT '次日留存人数',
@@ -23,7 +25,12 @@ STORED AS ORC
 TBLPROPERTIES ('orc.compress'='SNAPPY');
 
 INSERT OVERWRITE TABLE ads_user_retention
-WITH cohort AS (
+WITH bounds AS (
+    -- 观测窗口：留存中间表已落盘的分区范围
+    SELECT MIN(dt) AS min_dt, MAX(dt) AS max_dt
+    FROM ecom_dws.dws_user_retention_daily
+),
+cohort AS (
     SELECT register_date AS cohort_date, COUNT(DISTINCT user_id) AS cohort_size
     FROM ecom_dim.dim_user
     WHERE dt = '${biz_date}'
@@ -45,16 +52,26 @@ active AS (
 SELECT
     c.cohort_date,
     c.cohort_size,
-    COALESCE(a.d1_cnt, 0) AS d1_cnt,
-    ROUND(COALESCE(a.d1_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d1_rate,
-    COALESCE(a.d7_cnt, 0) AS d7_cnt,
-    ROUND(COALESCE(a.d7_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d7_rate,
-    ROUND(COALESCE(a.d2_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d2_rate,
-    ROUND(COALESCE(a.d3_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d3_rate,
-    ROUND(COALESCE(a.d4_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d4_rate,
-    ROUND(COALESCE(a.d5_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d5_rate,
-    ROUND(COALESCE(a.d6_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d6_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 1) BETWEEN b.min_dt AND b.max_dt
+         THEN COALESCE(a.d1_cnt, 0) END AS d1_cnt,
+    CASE WHEN DATE_ADD(c.cohort_date, 1) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d1_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d1_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 7) BETWEEN b.min_dt AND b.max_dt
+         THEN COALESCE(a.d7_cnt, 0) END AS d7_cnt,
+    CASE WHEN DATE_ADD(c.cohort_date, 7) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d7_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d7_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 2) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d2_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d2_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 3) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d3_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d3_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 4) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d4_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d4_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 5) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d5_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d5_rate,
+    CASE WHEN DATE_ADD(c.cohort_date, 6) BETWEEN b.min_dt AND b.max_dt
+         THEN ROUND(COALESCE(a.d6_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d6_rate,
     CURRENT_TIMESTAMP() AS etl_time
 FROM cohort c
+CROSS JOIN bounds b
 LEFT JOIN active a ON c.cohort_date = a.cohort_date
 ORDER BY c.cohort_date;

@@ -7,12 +7,12 @@
 | 目录 | 说明 |
 | --- | --- |
 | `data-generator/` | 10 万+ 用户行为 JSON 日志生成器、维度数据生成器、Kafka 推送脚本 |
-| `collect/` | Flume 采集至 HDFS 配置、Kafka Topic 初始化脚本 |
 | `sql/` | Hive 分层 DDL（01_ods / 02_dwd / 03_dim / 04_dws / 05_ads / 06_mysql） |
 | `spark/` | Spark SQL 作业（Scala Maven 工程 + PySpark 等价实现），含数据倾斜优化 |
 | `scheduler/` | DolphinScheduler 工作流定义、Azkaban job 依赖链、Linux crontab 脚本 |
 | `visualization/` | ECharts 离线报表看板（使用真实计算产出的数据） |
-| `scripts/` | 集群一键部署脚本、本地无集群端到端验证脚本 |
+| `collect/` | Flume 采集至 HDFS 配置、Kafka Topic 初始化脚本、Sqoop 维度快照导入脚本 |
+| `scripts/` | 日志按日拆分、集群一键部署、本地无集群端到端验证 |
 | `data/` | 生成器产出的原始数据与维度 CSV |
 | `output/` | 本地验证产出的 ADS 结果 CSV、MySQL INSERT 脚本、看板数据 |
 | `docs/` | 数仓设计文档（ER 图、分层架构图、表字典）、ETL 规则、性能优化、部署手册 |
@@ -45,21 +45,17 @@ python scripts/run_local_verify.py
 
 ```bash
 # 1) 启动 Hadoop / Hive / Spark / MySQL
-# 2) 生成数据并上传至 Flume spooldir 或推送 Kafka
-python data-generator/generate_behavior_logs.py
-cp data/raw/behavior_logs.jsonl /data/ecommerce/raw/spool/
-flume-ng agent -n agent1 -c conf -f collect/flume-conf.properties -Dflume.root.logger=INFO,console
+# 2) 生成数据并按事件日期拆分（14 天 -> data/raw/behavior_logs/dt=YYYY-MM-DD/）
+python data-generator/generate_behavior_logs.py --target-events 120000
+python scripts/split_logs_by_date.py
 
-# 3) 初始化 Hive 库表
-hive -f sql/01_ods/ods_user_behavior_log.sql
-# ... 依次执行 sql/ 下 01~05 全部 DDL，或执行 scripts/deploy_hadoop.sh
+# 3) 一键：维度快照装载 -> Flume 采集到 HDFS -> Hive 分层 ETL -> Hive/Spark ADS -> MySQL
+#    （未安装 Flume 时自动降级为 hdfs dfs -put；HIVE/FLUME_HOME/HDFS_URI 等可用环境变量覆盖）
+bash scripts/deploy_hadoop.sh all        # 或指定单日：bash scripts/deploy_hadoop.sh 2026-12-28
 
-# 4) 提交 Spark 作业
-spark-submit --master yarn --deploy-mode cluster \
-  --conf spark.sql.adaptive.enabled=true \
-  --class com.dsj.ecommerce.OdsToDwdJob spark-ecommerce-dw-1.0.0.jar 2026-12-28
-
-# 5) 导出 MySQL 并配置 DolphinScheduler / Azkaban 定时调度
+# 4) 配置 DolphinScheduler / Azkaban 定时调度（配置见 scheduler/）
 ```
+
+`deploy_hadoop.sh` 会按日期递增顺序执行 Hive SQL，避免复购/留存依赖历史分区时数据缺失；所有 Hive 建表语句为幂等 `IF NOT EXISTS`，DWD/DWS 按 `dt` 分区覆盖写，重复调度不会丢历史分区。Spark 全链路（`OdsToDwdJob` → `DwdToDwsJob` → `AdsMetricsJob`）也可单独提交，见 `docs/部署与运行手册.md`。
 
 详细步骤见 `docs/部署与运行手册.md`。

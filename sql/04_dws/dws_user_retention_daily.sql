@@ -4,8 +4,7 @@
 -- ============================================================================
 USE ecom_dws;
 
-DROP TABLE IF EXISTS dws_user_retention_daily;
-CREATE TABLE dws_user_retention_daily (
+CREATE TABLE IF NOT EXISTS dws_user_retention_daily (
     user_id        STRING,
     register_date  STRING COMMENT '注册日期（留存队列）',
     active_date    STRING COMMENT '活跃日期',

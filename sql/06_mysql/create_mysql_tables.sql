@@ -36,18 +36,19 @@ CREATE TABLE ads_category_metrics (
 ) ENGINE=InnoDB COMMENT='品类点击率/转化率/复购率报表';
 
 DROP TABLE IF EXISTS ads_user_retention;
+-- 留存字段允许 NULL：队列的 D+n 日期若超出数据观测窗口则不计算，置 NULL 而非 0
 CREATE TABLE ads_user_retention (
     cohort_date  DATE NOT NULL,
     cohort_size  BIGINT NOT NULL,
-    d1_cnt       BIGINT NOT NULL,
-    d1_rate      DECIMAL(10,4) NOT NULL,
-    d7_cnt       BIGINT NOT NULL,
-    d7_rate      DECIMAL(10,4) NOT NULL,
-    d2_rate      DECIMAL(10,4) NOT NULL,
-    d3_rate      DECIMAL(10,4) NOT NULL,
-    d4_rate      DECIMAL(10,4) NOT NULL,
-    d5_rate      DECIMAL(10,4) NOT NULL,
-    d6_rate      DECIMAL(10,4) NOT NULL,
+    d1_cnt       BIGINT NULL,
+    d1_rate      DECIMAL(10,4) NULL,
+    d7_cnt       BIGINT NULL,
+    d7_rate      DECIMAL(10,4) NULL,
+    d2_rate      DECIMAL(10,4) NULL,
+    d3_rate      DECIMAL(10,4) NULL,
+    d4_rate      DECIMAL(10,4) NULL,
+    d5_rate      DECIMAL(10,4) NULL,
+    d6_rate      DECIMAL(10,4) NULL,
     etl_time     DATETIME NOT NULL,
     PRIMARY KEY (cohort_date)
-) ENGINE=InnoDB COMMENT='用户留存率报表';
+) ENGINE=InnoDB COMMENT='用户留存率报表（未到期队列的留存字段为 NULL）';

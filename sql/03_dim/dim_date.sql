@@ -3,8 +3,7 @@
 -- ============================================================================
 USE ecom_dim;
 
-DROP TABLE IF EXISTS dim_date;
-CREATE TABLE dim_date (
+CREATE TABLE IF NOT EXISTS dim_date (
     dt           STRING COMMENT '日期 yyyy-MM-dd',
     year         INT,
     quarter      INT,

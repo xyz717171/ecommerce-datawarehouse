@@ -3,8 +3,7 @@
 -- ============================================================================
 USE ecom_ods;
 
-DROP TABLE IF EXISTS ods_user_info;
-CREATE EXTERNAL TABLE ods_user_info (
+CREATE EXTERNAL TABLE IF NOT EXISTS ods_user_info (
     user_id        STRING,
     user_name      STRING,
     register_date  STRING,
@@ -19,8 +18,12 @@ STORED AS TEXTFILE
 LOCATION '/warehouse/ecommerce/ods/ods_user_info'
 TBLPROPERTIES ('skip.header.line.count'='1');
 
+-- 注册当日快照分区（数据由 Sqoop / 生成器装载至该目录）
+ALTER TABLE ods_user_info ADD IF NOT EXISTS PARTITION (dt='${biz_date}')
+LOCATION '/warehouse/ecommerce/ods/ods_user_info/dt=${biz_date}';
+
 -- Sqoop 导入示例：
 -- sqoop import --connect jdbc:mysql://mysql:3306/ecommerce \
 --   --username root --password xxx --table user_info \
---   --target-dir /warehouse/ecommerce/ods/ods_user_info/dt=2026-12-28 \
+--   --target-dir /warehouse/ecommerce/ods/ods_user_info/dt=${biz_date} \
 --   --fields-terminated-by ',' --delete-target-dir -m 4

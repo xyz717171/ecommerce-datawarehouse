@@ -29,6 +29,7 @@ def build_spark(app_name: str, hive_support: bool = True) -> SparkSession:
         .config("spark.sql.adaptive.skewJoin.skewedPartitionFactor", "5")
         .config("spark.sql.autoBroadcastJoinThreshold", str(64 * 1024 * 1024))
         .config("spark.sql.orc.compression.codec", "snappy")
+        .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
         .config("spark.sql.session.timeZone", "Asia/Shanghai")
     )
     if hive_support:

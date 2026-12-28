@@ -4,8 +4,7 @@
 -- ============================================================================
 USE ecom_dwd;
 
-DROP TABLE IF EXISTS dwd_user_behavior_wide;
-CREATE TABLE dwd_user_behavior_wide (
+CREATE TABLE IF NOT EXISTS dwd_user_behavior_wide (
     event_id          STRING,
     user_id           STRING,
     user_name         STRING,

@@ -74,9 +74,15 @@ object AdsMetricsJob {
     SparkSessionUtils.writeToMysql(categoryMetrics, "ads_category_metrics")
 
     // 3) 用户留存率（次日 / 7日）
+    //    成熟度口径：仅当「注册日 + N 天」落在实际观测窗口 [min_dt, max_dt] 内才计算，
+    //    窗口之外的日期输出 NULL 而非 0，避免未到期队列拉低均值（与 Hive / 本地验证一致）。
     val retention = spark.sql(
       s"""
-         |WITH cohort AS (
+         |WITH bounds AS (
+         |  SELECT MIN(dt) AS min_dt, MAX(dt) AS max_dt
+         |  FROM ecom_dws.dws_user_retention_daily
+         |),
+         |cohort AS (
          |  SELECT register_date AS cohort_date, COUNT(DISTINCT user_id) AS cohort_size
          |  FROM ecom_dim.dim_user WHERE dt = '$bizDate' GROUP BY register_date
          |),
@@ -93,17 +99,26 @@ object AdsMetricsJob {
          |  WHERE day_diff BETWEEN 1 AND 7 GROUP BY register_date
          |)
          |SELECT c.cohort_date, c.cohort_size,
-         |       COALESCE(a.d1_cnt, 0) AS d1_cnt,
-         |       ROUND(COALESCE(a.d1_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d1_rate,
-         |       COALESCE(a.d7_cnt, 0) AS d7_cnt,
-         |       ROUND(COALESCE(a.d7_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d7_rate,
-         |       ROUND(COALESCE(a.d2_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d2_rate,
-         |       ROUND(COALESCE(a.d3_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d3_rate,
-         |       ROUND(COALESCE(a.d4_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d4_rate,
-         |       ROUND(COALESCE(a.d5_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d5_rate,
-         |       ROUND(COALESCE(a.d6_cnt, 0) / GREATEST(c.cohort_size, 1), 4) AS d6_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 1) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN COALESCE(a.d1_cnt, 0) END AS d1_cnt,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 1) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d1_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d1_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 7) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN COALESCE(a.d7_cnt, 0) END AS d7_cnt,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 7) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d7_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d7_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 2) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d2_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d2_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 3) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d3_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d3_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 4) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d4_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d4_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 5) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d5_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d5_rate,
+         |       CASE WHEN DATE_ADD(TO_DATE(c.cohort_date), 6) BETWEEN TO_DATE(b.min_dt) AND TO_DATE(b.max_dt)
+         |            THEN ROUND(COALESCE(a.d6_cnt, 0) / GREATEST(c.cohort_size, 1), 4) END AS d6_rate,
          |       CURRENT_TIMESTAMP() AS etl_time
-         |FROM cohort c LEFT JOIN active a ON c.cohort_date = a.cohort_date
+         |FROM cohort c CROSS JOIN bounds b LEFT JOIN active a ON c.cohort_date = a.cohort_date
          |ORDER BY c.cohort_date
          |""".stripMargin)
     retention.write.mode("overwrite").format("orc").saveAsTable("ecom_ads.ads_user_retention")

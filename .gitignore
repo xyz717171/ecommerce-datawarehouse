@@ -1,5 +1,8 @@
 data/raw/*.jsonl
+data/raw/behavior_logs/
 data/sample/*.jsonl
+data/spool/
+data/flume/
 output/*.csv
 *.log
 *.parquet

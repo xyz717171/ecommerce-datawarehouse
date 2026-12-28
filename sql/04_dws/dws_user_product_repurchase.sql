@@ -4,8 +4,7 @@
 -- ============================================================================
 USE ecom_dws;
 
-DROP TABLE IF EXISTS dws_user_product_repurchase;
-CREATE TABLE dws_user_product_repurchase (
+CREATE TABLE IF NOT EXISTS dws_user_product_repurchase (
     user_id           STRING,
     category_id       STRING,
     category_name     STRING,

@@ -11,8 +11,7 @@
 CREATE DATABASE IF NOT EXISTS ecom_dwd;
 USE ecom_dwd;
 
-DROP TABLE IF EXISTS dwd_user_behavior_detail;
-CREATE TABLE dwd_user_behavior_detail (
+CREATE TABLE IF NOT EXISTS dwd_user_behavior_detail (
     event_id          STRING COMMENT '事件ID（清洗后唯一）',
     user_id           STRING COMMENT '用户ID',
     product_id        STRING COMMENT '商品ID',

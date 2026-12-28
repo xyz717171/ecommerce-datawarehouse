@@ -5,8 +5,7 @@
 CREATE DATABASE IF NOT EXISTS ecom_ods;
 USE ecom_ods;
 
-DROP TABLE IF EXISTS ods_user_behavior_log;
-CREATE EXTERNAL TABLE ods_user_behavior_log (
+CREATE EXTERNAL TABLE IF NOT EXISTS ods_user_behavior_log (
     event_id          STRING,                 -- 事件唯一ID（用于去重）
     user_id           STRING,                 -- 用户ID（可能为 NULL，DWD 层过滤）
     product_id        STRING,                 -- 商品ID
@@ -26,8 +25,7 @@ STORED AS TEXTFILE
 LOCATION '/warehouse/ecommerce/ods/ods_user_behavior_log'
 TBLPROPERTIES ('compression.codec'='org.apache.hadoop.io.compress.GzipCodec');
 
--- 加载指定日期分区（Flume 落地目录为 dt=yyyy-MM-dd）
-ALTER TABLE ods_user_behavior_log ADD PARTITION (dt='2026-12-15')
-LOCATION '/warehouse/ecommerce/ods/ods_user_behavior_log/dt=2026-12-15';
--- 生产环境由调度系统动态枚举分区，示例：
--- MSCK REPAIR TABLE ods_user_behavior_log;
+-- 注册当日分区（Flume 落地目录为 dt=yyyy-MM-dd，与 HDFS 路径保持一致）
+-- 通过 hivevar 传入 biz_date；IF NOT EXISTS 保证每日重复执行不报错、不删除历史分区
+ALTER TABLE ods_user_behavior_log ADD IF NOT EXISTS PARTITION (dt='${biz_date}')
+LOCATION '/warehouse/ecommerce/ods/ods_user_behavior_log/dt=${biz_date}';

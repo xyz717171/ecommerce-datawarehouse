@@ -6,8 +6,7 @@
 -- ============================================================================
 USE ecom_ads;
 
-DROP TABLE IF EXISTS ads_category_metrics;
-CREATE TABLE ads_category_metrics (
+CREATE TABLE IF NOT EXISTS ads_category_metrics (
     dt               STRING,
     category_id      STRING,
     category_name    STRING,

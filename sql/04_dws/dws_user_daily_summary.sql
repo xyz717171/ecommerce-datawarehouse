@@ -4,8 +4,7 @@
 CREATE DATABASE IF NOT EXISTS ecom_dws;
 USE ecom_dws;
 
-DROP TABLE IF EXISTS dws_user_daily_summary;
-CREATE TABLE dws_user_daily_summary (
+CREATE TABLE IF NOT EXISTS dws_user_daily_summary (
     user_id          STRING COMMENT '用户ID',
     view_cnt         BIGINT COMMENT '浏览次数',
     click_cnt        BIGINT COMMENT '点击次数',

@@ -29,6 +29,8 @@ object SparkSessionUtils {
       .config("spark.sql.files.maxPartitionBytes", "128MB")
       .config("spark.sql.parquet.compression.codec", "snappy")
       .config("spark.sql.orc.compression.codec", "snappy")
+      // 动态分区覆盖：按 dt 增量写入时只覆盖本次涉及的 dt 分区，保留历史分区数据
+      .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
       .config("spark.serializer", "org.apache.spark.serializer.KryoSerializer")
       .config("spark.sql.session.timeZone", "Asia/Shanghai")
 
