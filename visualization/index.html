@@ -49,9 +49,9 @@
     <div class="note">口径：CTR = click / view；CVR = pay / click；复购率 = 当日下单用户中累计支付 ≥ 2 次占比。</div>
   </div>
   <div class="card">
-    <h2>用户留存队列热力图（D1 ~ D7）</h2>
+    <h2>用户留存队列热力图（成熟队列 D1 ~ D7）</h2>
     <div id="retChart" class="chart tall"></div>
-    <div class="note">按注册日期分群，分母为队列规模；空白格表示观察窗口之外无数据。</div>
+    <div class="note">按注册日期分群，仅展示 D1~D7 均落在日志区间内的成熟队列；分母为队列规模。</div>
   </div>
   <div class="card">
     <h2>数据清洗质量与热门商品倾斜优化对比</h2>
@@ -125,9 +125,11 @@
     ]
   });
 
-  const cohorts = D.retention.map(r => r.cohort_date);
+  // 仅展示 D1~D7 均落在日志区间内的成熟队列，避免大量空白队列挤压标签
+  const matureRetention = D.retention.filter(r => r.cohort_date >= D.meta.date_range[0] && r.rates[6] !== null);
+  const cohorts = matureRetention.map(r => r.cohort_date);
   const heat = [];
-  D.retention.forEach((r, i) => r.rates.forEach((v, j) => { if (v !== null) heat.push([j, i, v]); }));
+  matureRetention.forEach((r, i) => r.rates.forEach((v, j) => { if (v !== null) heat.push([j, i, v]); }));
   echarts.init(document.getElementById('retChart')).setOption({
     tooltip: { position: 'top', formatter: p => `${cohorts[p.data[1]]} · D${p.data[0] + 1}：${pct(p.data[2])}` },
     grid: { left: 95, right: 70, top: 30, bottom: 50 },
@@ -135,7 +137,7 @@
     yAxis: { type: 'category', data: cohorts, splitArea: { show: true } },
     visualMap: { min: 0, max: 0.5, calculable: true, orient: 'vertical', right: 0, top: 'center',
       inRange: { color: ['#eff6ff', '#93c5fd', '#2563eb', '#1e3a8a'] }, formatter: v => (v * 100).toFixed(0) + '%' },
-    series: [{ type: 'heatmap', data: heat, label: { show: true, formatter: p => pct(p.data[2]), fontSize: 10 },
+    series: [{ type: 'heatmap', data: heat, label: { show: true, formatter: p => pct(p.data[2]), fontSize: 11 },
       itemStyle: { borderColor: '#fff', borderWidth: 1 } }]
   });
 

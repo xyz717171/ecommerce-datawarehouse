@@ -16,7 +16,7 @@
 | `data/` | 生成器产出的原始数据与维度 CSV |
 | `output/` | 本地验证产出的 ADS 结果 CSV、MySQL INSERT 脚本、看板数据 |
 | `docs/` | 数仓设计文档（ER 图、分层架构图、表字典）、ETL 规则、性能优化、部署手册 |
-| `report/` | 结课报告（Markdown + HTML 版） |
+| `report/` | 结课报告：`结课报告.docx`（最终版，含运行截图与图表）、`结课报告.md`/`.html`（文字稿）、`screenshots/`（终端与看板截图） |
 
 ## 技术栈
 
